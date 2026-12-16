@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { SignJWT, jwtVerify } from 'jose';
 import {
   getPermissionsForRole,
   type Permission,
@@ -10,6 +11,8 @@ import { Membership } from '../models/membership.model.js';
 import { User } from '../models/user.model.js';
 import type { RequestAuthContext } from '../auth/auth.types.js';
 import { AppError } from '../middleware/http-error.js';
+import { env } from '../config/env.js';
+import { sendResendEmail } from './resend.service.js';
 
 export interface LoginInput {
   email: string;
@@ -37,6 +40,7 @@ export interface LoginResult extends AuthenticatedUser {
 }
 
 const dummyPasswordHash = bcrypt.hash('rentos-invalid-login-placeholder', 12);
+const resetSigningKey = new TextEncoder().encode(env.JWT_SECRET);
 
 const invalidCredentials = (): AppError =>
   new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
@@ -123,4 +127,53 @@ export const getCurrentUser = async (
     role: context.role,
     permissions: context.permissions,
   };
+};
+
+export const requestPasswordReset = async (email: string): Promise<{ delivered: boolean }> => {
+  const user = await User.findOne({ email: email.toLowerCase(), active: true }).select('+authVersion');
+  if (!user) return { delivered: true };
+
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const token = await new SignJWT({ authVersion: user.authVersion, purpose: 'password-reset' })
+    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setSubject(user.id)
+    .setIssuedAt(issuedAt)
+    .setExpirationTime(issuedAt + 30 * 60)
+    .sign(resetSigningKey);
+
+  const baseUrl = env.ADMIN_APP_URL ?? 'http://localhost:3000';
+  const resetUrl = `${baseUrl.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(token)}`;
+  const delivered = await sendResendEmail({
+    to: user.email,
+    subject: 'Reset your HSEvents password',
+    text: `Reset your password: ${resetUrl}`,
+    html: `<p>Reset your HSEvents password.</p><p><a href="${resetUrl}">Reset password</a></p><p>This link expires in 30 minutes.</p>`,
+  });
+  return { delivered };
+};
+
+export const resetPassword = async (token: string, password: string): Promise<void> => {
+  let payload;
+  try {
+    const verified = await jwtVerify(token, resetSigningKey, { algorithms: ['HS256'] });
+    payload = verified.payload;
+  } catch {
+    throw new AppError(400, 'INVALID_RESET_TOKEN', 'The password reset link is invalid or expired.');
+  }
+  if (
+    typeof payload.sub !== 'string' ||
+    payload.purpose !== 'password-reset' ||
+    typeof payload.authVersion !== 'number'
+  ) {
+    throw new AppError(400, 'INVALID_RESET_TOKEN', 'The password reset link is invalid or expired.');
+  }
+
+  const user = await User.findOne({ id: payload.sub, active: true }).select('+authVersion');
+  if (!user || user.authVersion !== payload.authVersion) {
+    throw new AppError(400, 'INVALID_RESET_TOKEN', 'The password reset link is invalid or expired.');
+  }
+
+  user.passwordHash = await bcrypt.hash(password, 12);
+  user.authVersion += 1;
+  await user.save();
 };

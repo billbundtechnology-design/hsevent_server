@@ -6,6 +6,8 @@ import { User } from '../models/user.model.js';
 import { AuditEvent } from '../models/audit-event.model.js';
 import { AppError } from '../middleware/http-error.js';
 import type { StaffRole } from '../validation/staff.schemas.js';
+import { env } from '../config/env.js';
+import { sendResendEmail } from './resend.service.js';
 
 const INVITATION_TTL_MS = 1000 * 60 * 60 * 72;
 
@@ -238,13 +240,27 @@ export const createInvitation = async (
     throw error;
   }
 
+  let delivery: 'manual' | 'email' = 'manual';
+  const acceptUrl = `${(env.ADMIN_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/login?invitation=${encodeURIComponent(token)}`;
+  try {
+    const emailed = await sendResendEmail({
+      to: input.email,
+      subject: 'Invitation to join HSEvents',
+      text: `Accept your HSEvents invitation: ${acceptUrl}\nInvitation token: ${token}`,
+      html: `<p>You have been invited to join HSEvents.</p><p><a href="${acceptUrl}">Accept invitation</a></p><p>Invitation token: <code>${token}</code></p><p>This invitation expires in 72 hours.</p>`,
+    });
+    if (emailed) delivery = 'email';
+  } catch {
+    delivery = 'manual';
+  }
+
   return {
     id: invitationId,
     email: input.email,
     role: input.role,
     invitationToken: token,
     expiresAt: expiresAt.toISOString(),
-    delivery: 'manual',
+    delivery,
   };
 };
 

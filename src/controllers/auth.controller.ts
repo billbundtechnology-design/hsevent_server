@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
-import type { LoginRequest } from '../validation/auth.schemas.js';
-import { getCurrentUser, login } from '../services/auth.service.js';
+import type { ForgotPasswordRequest, LoginRequest, ResetPasswordRequest } from '../validation/auth.schemas.js';
+import { getCurrentUser, login, requestPasswordReset, resetPassword } from '../services/auth.service.js';
 import { AppError } from '../middleware/http-error.js';
 
 export const loginUser: RequestHandler<Record<string, string>, unknown, LoginRequest> = async (
@@ -28,4 +28,24 @@ export const getMe: RequestHandler = async (request, response) => {
   }
 
   response.json({ data: await getCurrentUser(context) });
+};
+
+export const forgotPassword: RequestHandler<Record<string, string>, unknown, ForgotPasswordRequest> = async (
+  request,
+  response,
+) => {
+  await requestPasswordReset(request.body.email);
+  response.json({
+    data: {
+      message: 'If an account exists for that email, password reset instructions have been sent.',
+    },
+  });
+};
+
+export const resetPasswordController: RequestHandler<Record<string, string>, unknown, ResetPasswordRequest> = async (
+  request,
+  response,
+) => {
+  await resetPassword(request.body.token, request.body.password);
+  response.json({ data: { message: 'Password updated successfully.' } });
 };

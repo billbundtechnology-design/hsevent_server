@@ -18,6 +18,7 @@ import settingsRouter from './routes/settings.routes.js';
 import reportRouter from './routes/report.routes.js';
 import enquiryRouter from './routes/enquiry.routes.js';
 import publicEnquiryRouter from './routes/public-enquiry.routes.js';
+import { stripeWebhookRouter } from './routes/stripe.routes.js';
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use((request, response, next) => {
   next();
 });
 app.use(helmet());
+app.use('/api/v1/public', stripeWebhookRouter);
 app.use(
   cors({
     origin: (origin, callback) => {

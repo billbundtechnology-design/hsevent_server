@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   cancelBookingController,
+  createBookingCheckoutController,
   bookingCancellationPreviewController,
   completeBookingController,
   confirmBookingController,
@@ -40,6 +41,7 @@ bookingRouter.post('/:id/cancellation-preview', requirePermission('bookings.canc
 bookingRouter.post('/:id/cancel', requirePermission('bookings.cancel'), cancelBookingController);
 bookingRouter.post('/:id/complete', requirePermission('bookings.complete'), completeBookingController);
 bookingRouter.post('/:id/payments', requirePermission('payments.record'), recordPaymentController);
+bookingRouter.post('/:id/checkout', requirePermission('payments.record'), createBookingCheckoutController);
 bookingRouter.post('/:id/dispatches', requirePermission('dispatch.write'), createDispatchController);
 
 export default bookingRouter;

@@ -22,6 +22,7 @@ import {
   updateBookingSchema,
 } from '../validation/booking.schemas.js';
 import { parseOrThrow } from '../validation/parse.js';
+import { createCheckoutSession } from '../services/stripe.service.js';
 
 const getAuthContext = (request: Parameters<RequestHandler>[0]) => {
   const context = request.authContext;
@@ -146,5 +147,13 @@ export const completeBookingController: RequestHandler = async (request, respons
   const { id } = parseOrThrow(bookingIdSchema, request.params);
   response.json({
     data: await completeBooking(context.businessId, id, context.userId, String(request.id)),
+  });
+};
+
+export const createBookingCheckoutController: RequestHandler = async (request, response) => {
+  const context = getAuthContext(request);
+  const { id } = parseOrThrow(bookingIdSchema, request.params);
+  response.json({
+    data: await createCheckoutSession(context.businessId, id),
   });
 };

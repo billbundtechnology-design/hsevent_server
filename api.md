@@ -75,6 +75,8 @@ Use `400` for malformed requests, `401` for unauthenticated callers, `403` for i
 | `POST /auth/password/reset` | Public, token required | Set a new password and increment the user's auth version to invalidate existing tokens. |
 | `POST /staff/invitations` | `staff.manage` | Create a staff invitation. Until email delivery is configured, return its one-time token to the authorized caller for secure manual delivery. |
 | `POST /staff/invitations/accept` | Public, rate-limited | Accept the invitation using `{ "token", "name", "password" }` for new users; existing users use their invitation token. |
+| `POST /auth/password/forgot` | Public, rate-limited | Send password reset instructions through Resend when configured. |
+| `POST /auth/password/reset` | Public, rate-limited | Reset the password using a 30-minute signed reset token. |
 
 Login request:
 
@@ -410,7 +412,7 @@ Rules:
 - Refunds are separate immutable records, can only be recorded after staff verify the refund was executed, and cannot exceed the payment's remaining refundable amount.
 - Booking totals cannot be edited after a successful payment has been recorded. Refunds do not automatically cancel bookings or release inventory.
 
-Hosted checkout, payment-provider webhooks, pending provider payments, and asynchronous provider refund processing are not implemented yet. Configure a replica-set MongoDB or Atlas: payment/refund writes update ledger records, booking balances, and audit events in a single transaction.
+Stripe hosted checkout and signed payment webhooks are implemented. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and optional success/cancel URLs. Stripe-originated refunds start asynchronously and are reconciled by refund webhook events. Manual payment/refund writes remain supported and require a replica-set MongoDB or Atlas transaction.
 
 ### Dispatch and returns
 

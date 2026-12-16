@@ -5,6 +5,7 @@ import { AuditEvent } from '../models/audit-event.model.js';
 import { Booking } from '../models/booking.model.js';
 import { Payment } from '../models/payment.model.js';
 import { Refund } from '../models/refund.model.js';
+import { createStripeRefund } from './stripe.service.js';
 
 interface PaymentListInput {
   bookingId?: string;
@@ -271,6 +272,15 @@ export const recordRefund = async (
           'X-Refundable-Amount-Kobo': String(refundableAmount),
         });
       }
+      let providerRefundId: string | null = null;
+      let refundStatus: 'pending' | 'succeeded' = 'succeeded';
+      let provider: 'stripe' | null = null;
+      if (payment.provider === 'stripe' && payment.providerPaymentId) {
+        const providerRefund = await createStripeRefund(payment.toObject(), input.amountKobo, input.reason);
+        providerRefundId = String(providerRefund.id);
+        provider = 'stripe';
+        refundStatus = 'pending';
+      }
       const [created] = await Refund.create(
         [{
           id: randomUUID(),
@@ -280,7 +290,9 @@ export const recordRefund = async (
           bookingId: payment.bookingId,
           amountKobo: input.amountKobo,
           method: input.method,
-          status: 'succeeded',
+          status: refundStatus,
+          provider,
+          providerRefundId,
           externalReference: input.externalReference ?? null,
           reason: input.reason,
           refundedAt: input.refundedAt ? new Date(input.refundedAt) : new Date(),
@@ -291,7 +303,9 @@ export const recordRefund = async (
         { session },
       );
       if (!created) throw new Error('Refund creation failed.');
-      await updateBookingBalance(payment.bookingId, businessId, session);
+      if (refundStatus === 'succeeded') {
+        await updateBookingBalance(payment.bookingId, businessId, session);
+      }
       await AuditEvent.create(
         [{
           businessId,
@@ -299,7 +313,7 @@ export const recordRefund = async (
           requestId,
           resourceType: 'refund',
           resourceId: created.id,
-          action: 'payment.refunded',
+          action: refundStatus === 'succeeded' ? 'payment.refunded' : 'payment.refund_pending',
           details: {
             paymentId,
             bookingId: payment.bookingId,

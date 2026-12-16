@@ -54,7 +54,9 @@ Customer booking-history endpoints return paginated booking summaries.
 - Add active public listings directly in MongoDB until catalogue CRUD is implemented. Rental listings need `totalUnits`, `damagedUnits`, and `missingUnits`; venue listings may set `capacity` and must have status `available`.
 - Configure local MongoDB as a replica set (or use Atlas) before testing booking writes. Transactions intentionally fail on standalone MongoDB rather than allowing partial booking or allocation writes.
 
-Password recovery is not implemented yet. Staff invitation email delivery requires an email provider; until configured, invitation tokens must be delivered securely out-of-band.
+Password recovery is available through `POST /api/v1/auth/password/forgot` and `POST /api/v1/auth/password/reset`. Forgot-password responses deliberately avoid revealing whether an account exists. Reset links expire after 30 minutes and increment the user's auth version when used.
+
+Staff invitations and booking notifications are delivered with Resend when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are configured. Until configured, invitation tokens are returned for secure manual delivery and notification outbox records remain queued.
 
 ## Inventory and images
 
@@ -89,6 +91,8 @@ Authenticated `/api/v1/reports` endpoints provide summary, booking, current inve
 The public `POST /api/v1/public/enquiries` endpoint accepts contact/event details, requires an email or phone number, and is rate-limited. Set `PUBLIC_BUSINESS_ID` to enable it. Staff can search and manage enquiries through `/api/v1/enquiries`; all reads and updates are business-scoped and permission-gated. Converting an enquiry creates a pending booking in the same MongoDB transaction, links it to the enquiry, records an audit event, and is safe to retry without creating duplicates.
 
 ## Payments and refunds
+
+Stripe hosted checkout is available through `POST /api/v1/bookings/:id/checkout`. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the success/cancel URLs. The public webhook endpoint is `POST /api/v1/public/stripe/webhook`; it verifies Stripe signatures and records successful checkout payments. Stripe-originated refunds are initiated from the payment refund endpoint and reconciled asynchronously by Stripe refund webhook events.
 
 Finance staff and owners can list payment records, record manually verified bank-transfer/POS/cash receipts against a booking, and record manually executed refunds against a payment. Payment and refund writes require a 16-128 character `Idempotency-Key`, enforce booking balances and refundable amounts, and update the booking balance plus audit history in MongoDB transactions. External references must be unique within the business. A successful payment prevents repricing its booking. Refunds do not automatically cancel bookings. This integration does not include hosted checkout or a payment-provider webhook; verify receipt/refund execution before recording it. Use a MongoDB replica set or Atlas for these transaction-backed writes.
 # hsevent_server
