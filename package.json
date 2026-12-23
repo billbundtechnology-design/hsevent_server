@@ -12,6 +12,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "bootstrap-owner": "tsx src/scripts/bootstrap-owner.ts",
+    "seed:demo": "tsx src/scripts/seed-demo.ts",
     "test": "tsx --test test/booking-pricing.test.ts test/booking-transactions.integration.test.ts",
     "test:integration": "tsx --test test/booking-transactions.integration.test.ts"
   },

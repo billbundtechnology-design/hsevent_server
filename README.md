@@ -15,6 +15,7 @@ The backend is an Express 5 and TypeScript service backed by MongoDB through Mon
 - `npm run build` compiles TypeScript into `dist/`.
 - `npm start` runs the compiled API.
 - `npm run typecheck` checks TypeScript without emitting files.
+- `npm run seed:demo` adds an idempotent development dataset (owner, staff, customers, inventory, venues, bookings, and payments). It refuses to run with `NODE_ENV=production`; seed users use `SEED_OWNER_PASSWORD` when set, otherwise the development-only password `DevOnly!234567`.
 - `npm test` runs booking pricing/validation unit tests and the replica-set integration suite when `MONGODB_TEST_URI` is set.
 - `npm run test:integration` runs the transaction-backed booking integration suite; use an isolated replica-set database named `rentos_test_*`.
 
